@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111b19">
+<title>Branchbound: Canopy Test</title>
+<style>
+  :root{color-scheme:dark;--ink:#eef4ec;--muted:#b6c4ba;--panel:rgba(12,22,19,.88);--line:rgba(226,240,224,.18);--mint:#b5f0bd}
+  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101917;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none}
+  #topbar{position:absolute;left:16px;right:16px;top:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .pill{background:rgba(7,17,14,.72);border:1px solid var(--line);border-radius:14px;padding:9px 12px;backdrop-filter:blur(8px);font-size:13px;color:var(--muted)}
+  .pill strong{color:var(--ink)}#objective{max-width:min(420px,65vw)}
+  #crosshair{position:absolute;left:50%;top:50%;width:8px;height:8px;border:1px solid rgba(240,255,240,.85);border-radius:50%;transform:translate(-50%,-50%);opacity:.8}
+  #message{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);max-width:90vw;text-align:center;background:rgba(7,17,14,.78);border:1px solid var(--line);border-radius:12px;padding:10px 15px;color:#eaf4e8;font-size:13px;opacity:0;transition:opacity .2s}
+  #controls{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);white-space:normal;text-align:center;max-width:94vw;color:#d3dfd4;font-size:12px;background:rgba(7,17,14,.68);padding:8px 12px;border:1px solid var(--line);border-radius:12px}
+  #menu{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,rgba(6,13,12,.55),rgba(6,13,12,.82));}
+  .card{width:min(620px,100%);padding:28px;background:rgba(12,23,20,.94);border:1px solid rgba(218,238,217,.2);border-radius:24px;box-shadow:0 24px 90px rgba(0,0,0,.42)}
+  .eyebrow{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#b5d9b6;font-weight:750}
+  h1{font-size:clamp(34px,7vw,58px);line-height:.98;letter-spacing:-.055em;margin:10px 0 14px}
+  .sub{color:#c1cec4;line-height:1.55;font-size:15px;max-width:520px}
+  .buttons{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 12px}
+  button{border:0;border-radius:13px;padding:13px 18px;font-weight:750;font-size:14px;cursor:pointer;min-height:46px}
+  button.primary{background:#c4efc3;color:#102018}button.secondary{background:#263a32;color:#edf5ee;border:1px solid rgba(230,246,228,.15)}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .small{font-size:12px;color:#aebbb1;line-height:1.5;margin-top:12px}
+  #error{display:none;color:#ffd6b8;font-size:13px;margin-top:12px}
+  #done{display:none;position:fixed;inset:0;background:rgba(5,12,10,.78);place-items:center;padding:20px}
+  #done .card{max-width:460px;text-align:center}
+  a{color:#c4efc3}
+  @media(max-width:520px){.card{padding:22px}.buttons button{flex:1}#controls{font-size:11px}}
+</style>
+</head>
+<body>
+<div id="menu">
+  <section class="card">
+    <div class="eyebrow">A small VR climbing sandbox</div>
+    <h1>BRANCHBOUND<span style="color:#b8ebb5">:</span><br>CANOPY TEST</h1>
+    <p class="sub">Explore a quiet woodland research park, swing and climb between platforms, toss physics props around, and find six lost light-seeds. No combat, no gore — just movement, exploration and things to mess with.</p>
+    <div class="buttons">
+      <button class="primary" id="desktopBtn">Play on this screen</button>
+      <button class="secondary" id="vrHintBtn">How to play in Quest 3</button>
+    </div>
+    <div class="small"><strong>Desktop:</strong> WASD move · mouse look · Space jump · click and hold objects to grab, release to throw · R reset.<br><strong>Quest 3 VR:</strong> open this page from a secure HTTPS host, press ENTER VR (top-right), use the left stick to walk, and hold controller grip to grab props or climbable surfaces.</div>
+    <div class="small">Prototype build 0.2 · Made from procedural geometry · Single-player preview</div>
+    <div id="error"></div>
+  </section>
+</div>
+<div id="hud">
+  <div id="topbar"><div class="pill" id="objective"><strong>FIELD TASK</strong><br>Find the six lost light-seeds scattered through the canopy.</div><div class="pill"><strong>LIGHT-SEEDS</strong> <span id="count">0 / 6</span></div></div>
+  <div id="crosshair"></div><div id="message" aria-live="polite"></div>
+  <div id="controls">WASD move · Mouse look · Space jump · Hold click to grab · R reset</div>
+</div>
+<div id="done"><section class="card"><div class="eyebrow">Field task complete</div><h1>CANOPY<br>RESTORED</h1><p class="sub">You found all six light-seeds. Keep exploring, climb the lookout, or toss the crates around.</p><div class="buttons"><button class="primary" id="continueBtn">Keep exploring</button><button class="secondary" id="restartBtn">Restart task</button></div></section></div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+const $ = (id)=>document.getElementById(id);
+const menu=$('menu'),hud=$('hud'),message=$('message'),errorBox=$('error');
+let playing=false, vrMode=false, seedsFound=0, messageTimer=0;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9cb6a3);scene.fog=new THREE.FogExp2(0x9cb6a3,0.0125);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,180);
+const rig=new THREE.Group();scene.add(rig);camera.position.set(0,1.65,0);rig.add(camera);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;document.body.appendChild(renderer.domElement);
+const vrButton=VRButton.createButton(renderer);vrButton.style.position='fixed';vrButton.style.top='18px';vrButton.style.bottom='auto';vrButton.style.right='18px';vrButton.style.zIndex='20';vrButton.style.left='auto';vrButton.style.width='auto';vrButton.style.padding='0 16px';vrButton.style.borderRadius='12px';vrButton.style.border='1px solid rgba(240,255,240,.2)';vrButton.style.background='rgba(14,31,24,.9)';vrButton.style.color='#f0f6ef';vrButton.style.font='700 13px system-ui';document.body.appendChild(vrButton);
+
+const hemi=new THREE.HemisphereLight(0xe5f0df,0x425447,1.45);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffefcf,2.1);sun.position.set(-18,32,16);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;scene.add(sun);
+const fill=new THREE.DirectionalLight(0xb5d9dc,.55);fill.position.set(25,12,-24);scene.add(fill);
+const mat=(color,roughness=.88,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const groundMat=mat(0x586c52),barkMat=mat(0x564437),leafMat=mat(0x344f3e),leafLight=mat(0x48634a),stoneMat=mat(0x68736d),platformMat=mat(0x786c56),metalMat=mat(0x526c68,.55,.35),crateMat=mat(0x8b7656),glowMat=new THREE.MeshStandardMaterial({color:0xd6ffb7,emissive:0x8ce56a,emissiveIntensity:2.4,roughness:.25});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+const solids=[],climbables=[],physicsProps=[],collectibles=[];
+function addSolid(mesh,{climb=false,solid=true}={}){scene.add(mesh);if(solid)solids.push(mesh);if(climb){mesh.userData.climbable=true;climbables.push(mesh)}return mesh}
+function box(w,h,d,material,x,y,z,opts={}){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return addSolid(m,opts)}
+function cylinder(rt,rb,h,material,x,y,z,opts={}){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,8),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return addSolid(m,opts)}
+function makeTree(x,z,scale=1){const trunk=cylinder(.32*scale,.48*scale,4.8*scale,barkMat,x,2.4*scale,z,{climb:true});trunk.userData.radius=.48*scale;for(let i=0;i<4;i++){const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((1.45+Math.random()*.45)*scale,1),i%2?leafMat:leafLight);crown.position.set(x+(Math.random()-.5)*1.1*scale,4.5*scale+i*.22,z+(Math.random()-.5)*1.1*scale);crown.castShadow=true;crown.receiveShadow=true;scene.add(crown)}return trunk}
+// Woodland ring and scattered climbing trees.
+for(let i=0;i<30;i++){const a=i/30*Math.PI*2,r=18+Math.random()*8;makeTree(Math.cos(a)*r,Math.sin(a)*r,.85+Math.random()*.65)}
+for(const [x,z,s] of [[-9,-3,1.15],[-5,5,1.05],[5,-5,1.15],[9,3,1.05],[-1,-11,.95],[12,-10,1],[ -13,8,1.1],[1.05,6.2,.95]])makeTree(x,z,s);
+// Low rocks, tree roots and stone outcrops.
+for(let i=0;i<24;i++){const a=Math.random()*Math.PI*2,r=8+Math.random()*20,x=Math.cos(a)*r,z=Math.sin(a)*r;const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.5+Math.random()*.9,0),stoneMat);rock.position.set(x,.15+Math.random()*.2,z);rock.scale.y=.55;rock.castShadow=true;rock.receiveShadow=true;addSolid(rock,{climb:true})}
+// Platforms form a rising route through the canopy.
+box(5,.45,5,platformMat,0,1.05,0,{climb:true});
+box(3.4,.38,3.4,platformMat,-4,2.55,-3,{climb:true});
+box(3.2,.38,3.2,platformMat,2.5,3.75,-5.5,{climb:true});
+box(3.4,.38,3.4,platformMat,7,5.05,-2,{climb:true});
+box(4,.5,4,platformMat,10,6.5,4,{climb:true});
+box(2.2,.28,6,platformMat,2,2.1,6,{climb:true}).rotation.y=.18;
+// Rope bridge and lookout mast.
+for(let i=0;i<7;i++){box(1.1,.18,1.2,platformMat,3.5+i*1.05,4.8,-3.5,{climb:true})}
+for(const x of [3.1,10.1]){cylinder(.09,.12,4,metalMat,x,6.8,-3.5,{climb:true});}
+const mast=cylinder(.22,.32,8,barkMat,10,10.5,4,{climb:true});
+for(let y=7.8;y<13;y+=1.05){const ring=new THREE.Mesh(new THREE.TorusGeometry(1.25,.08,6,16),metalMat);ring.rotation.x=Math.PI/2;ring.position.set(10,y,4);scene.add(ring);}
+box(3,.35,3,platformMat,10,14.5,4,{climb:true});
+// A shallow pond with stepping stones.
+const water=new THREE.Mesh(new THREE.CircleGeometry(5,32),new THREE.MeshStandardMaterial({color:0x5c9895,roughness:.22,metalness:.18,transparent:true,opacity:.8}));water.rotation.x=-Math.PI/2;water.position.set(-10,.01,-9);scene.add(water);
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const st=new THREE.Mesh(new THREE.DodecahedronGeometry(.8,0),stoneMat);st.position.set(-10+Math.cos(a)*3,.13,-9+Math.sin(a)*3);st.scale.y=.35;st.castShadow=true;addSolid(st,{climb:true})}
+// Physics props: light wooden crates and rubbery seed-orbs.
+function makeProp(type,x,y,z){let mesh;if(type==='crate'){mesh=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.72),crateMat);mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),new THREE.LineBasicMaterial({color:0x3c352b})));}else{mesh=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),new THREE.MeshStandardMaterial({color:0xc7d9ce,roughness:.35,metalness:.08}));}
+mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);physicsProps.push({mesh,vel:new THREE.Vector3(),spin:new THREE.Vector3(Math.random(),Math.random(),Math.random()).multiplyScalar(.8),held:false,prev:new THREE.Vector3()});return mesh}
+makeProp('crate',-2,1.2,3);makeProp('crate',1,1.2,3.4);makeProp('crate',6,5.7,-2);makeProp('ball',-8,1.2,-5);makeProp('ball',4,4.7,-7);makeProp('ball',12,7.2,5);
+// Light-seeds to collect.
+const seedPositions=[[-7,1.35,-7],[-4,3.5,-3],[2.5,4.9,-5.5],[7,6.2,-2],[10,7.7,4],[10,15.5,4]];
+seedPositions.forEach((p,i)=>{const g=new THREE.Group();const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.25,1),glowMat);const halo=new THREE.Mesh(new THREE.TorusGeometry(.42,.035,6,24),new THREE.MeshBasicMaterial({color:0xcaffac}));halo.rotation.x=Math.PI/2;g.add(core,halo);g.position.set(...p);g.userData.baseY=p[1];g.userData.phase=i*1.7;scene.add(g);collectibles.push(g);const light=new THREE.PointLight(0xa7ff7a,.8,4);g.add(light)});
+// Decorative lamps and sign.
+for(const [x,z] of [[-6,0],[5,8],[-13,-12],[13,-12]]){cylinder(.08,.1,1.6,metalMat,x,.8,z);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),glowMat);lamp.position.set(x,1.7,z);scene.add(lamp)}
+const sign=box(2.8,1.1,.12,platformMat,-1,2.1,-5,{solid:false});sign.rotation.y=.18;
+
+const clock=new THREE.Clock();const keys={};let yaw=0,pitch=0,verticalVelocity=0,onGround=false,desktopHeld=null,desktopHoldOffset=new THREE.Vector3(),lastMouse=new THREE.Vector2(),mouseVelocity=new THREE.Vector3();
+const raycaster=new THREE.Raycaster();const tempV=new THREE.Vector3();const worldForward=new THREE.Vector3();
+const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
+const controllerGrips=[renderer.xr.getControllerGrip(0),renderer.xr.getControllerGrip(1)];
+const hands=[];const handStates=[];
+controllers.forEach((c,i)=>{rig.add(c);const grip=controllerGrips[i];rig.add(grip);const hand=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),new THREE.MeshStandardMaterial({color:i===0?0xc5e0c9:0xd8d0b5,roughness:.65}));hand.castShadow=true;grip.add(hand);hands.push(hand);const state={grip:false,anchor:null,held:null,lastPos:new THREE.Vector3(),velocity:new THREE.Vector3()};handStates.push(state);c.addEventListener('squeezestart',()=>beginHandAction(i));c.addEventListener('squeezeend',()=>endHandAction(i));c.addEventListener('connected',e=>{if(e.data&&e.data.gamepad) vrMode=true;});});
+function controllerWorld(c){const p=new THREE.Vector3();c.getWorldPosition(p);return p}
+function nearestProp(pos,maxDist=.65){let best=null,bd=maxDist;for(const p of physicsProps){if(p.held)continue;const d=p.mesh.position.distanceTo(pos);if(d<bd){bd=d;best=p}}return best}
+function nearestClimb(pos,maxDist=.58){let best=null,bd=maxDist;for(const m of climbables){const b=new THREE.Box3().setFromObject(m);const q=b.clampPoint(pos,new THREE.Vector3());const d=q.distanceTo(pos);if(d<bd){bd=d;best=q.clone()}}return best}
+function beginHandAction(i){const c=controllerGrips[i],s=handStates[i],pos=controllerWorld(c);s.grip=true;s.lastPos.copy(pos);const prop=nearestProp(pos,.75);if(prop){s.held=prop;prop.held=true;prop.vel.set(0,0,0);return}const anchor=nearestClimb(pos,.68);if(anchor){s.anchor=anchor;showMessage('Grip held — pull your hand to climb. Release to let go.')}}
+function endHandAction(i){const s=handStates[i];s.grip=false;if(s.held){s.held.held=false;s.held.vel.copy(s.velocity).multiplyScalar(1.7);s.held=null;}s.anchor=null;}
+function showMessage(text){message.textContent=text;message.style.opacity='1';messageTimer=2.8}
+function resetPlayer(){rig.position.set(0,0,6.2);verticalVelocity=0;camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);for(const s of handStates){if(s.held)s.held.held=false;s.held=null;s.anchor=null;}if(desktopHeld){desktopHeld.held=false;desktopHeld=null}}
+function startGame(){playing=true;menu.style.display='none';hud.style.display='block';$('controls').textContent=renderer.xr.isPresenting?'Left stick: walk · Grip: grab props or climbable surfaces · Pull to climb · Release to throw':'WASD move · Mouse look · Space jump · Hold click to grab · R reset';resetPlayer();showMessage('Find the six floating light-seeds. Climb the branches and platforms.');}
+$('desktopBtn').addEventListener('click',()=>{startGame();renderer.domElement.requestPointerLock?.()});
+$('vrHintBtn').addEventListener('click',()=>{$('error').style.display='block';$('error').textContent='On Quest 3: this game must be hosted on HTTPS. Open the site in Meta Quest Browser, press ENTER VR in the top-right, use the left stick to walk, and hold grip near a tree or platform to climb.'});
+$('continueBtn').addEventListener('click',()=>{$('done').style.display='none'});
+$('restartBtn').addEventListener('click',()=>{seedsFound=0;$('count').textContent='0 / 6';collectibles.forEach(g=>g.visible=true);$('done').style.display='none';resetPlayer()});
+renderer.xr.addEventListener('sessionstart',()=>{vrMode=true;startGame();$('controls').textContent='Left stick: walk · Grip: grab props or climbable surfaces · Pull to climb · Release to throw';});
+renderer.xr.addEventListener('sessionend',()=>{vrMode=false;camera.position.set(0,1.65,0);});
+
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR'&&playing)resetPlayer()});window.addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(playing&&!renderer.xr.isPresenting&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
+document.addEventListener('mousemove',e=>{if(!playing||renderer.xr.isPresenting||document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.35,Math.min(1.35,pitch));camera.rotation.set(pitch,yaw,0,'YXZ')});
+renderer.domElement.addEventListener('mousedown',e=>{if(!playing||renderer.xr.isPresenting||e.button!==0)return;raycaster.setFromCamera(new THREE.Vector2(0,0),camera);const hits=raycaster.intersectObjects(physicsProps.map(p=>p.mesh),false);if(hits.length){const p=physicsProps.find(x=>x.mesh===hits[0].object);if(p){desktopHeld=p;p.held=true;p.prev.copy(p.mesh.position);desktopHoldOffset.copy(p.mesh.position).sub(camera.position);}}});
+window.addEventListener('mouseup',e=>{if(e.button===0&&desktopHeld){desktopHeld.held=false;desktopHeld.vel.copy(mouseVelocity).multiplyScalar(1.4);desktopHeld=null}});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
+
+function updateDesktop(dt){if(renderer.xr.isPresenting)return;const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const move=new THREE.Vector3();if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);if(move.lengthSq()>0){move.normalize().multiplyScalar((keys.ShiftLeft?7:4.7)*dt);rig.position.add(move)}if(keys.Space&&onGround){verticalVelocity=6.3;onGround=false;}verticalVelocity-=15*dt;rig.position.y+=verticalVelocity*dt;if(rig.position.y<0){rig.position.y=0;verticalVelocity=0;onGround=true}if(desktopHeld){const target=camera.position.clone().add(new THREE.Vector3(0,0,-2.1).applyQuaternion(camera.quaternion));desktopHeld.mesh.position.lerp(target,.35);desktopHeld.vel.set(0,0,0);mouseVelocity.copy(target).sub(desktopHeld.prev).divideScalar(Math.max(dt,.001));desktopHeld.prev.copy(target)}}
+function updateVR(dt){
+  if(!renderer.xr.isPresenting)return;
+  // Smooth thumbstick walking using the left controller; this is optional, so climbing still works on its own.
+  const session=renderer.xr.getSession();
+  if(session){
+    const left=session.inputSources.find(src=>src.handedness==='left'&&src.gamepad);
+    if(left){
+      const a=left.gamepad.axes||[];
+      let sx=0,sy=0;
+      if(a.length>=4){
+        const p1=Math.hypot(a[0]||0,a[1]||0),p2=Math.hypot(a[2]||0,a[3]||0);
+        const pair=p2>p1?[2,3]:[0,1];sx=a[pair[0]]||0;sy=a[pair[1]]||0;
+      }else{sx=a[0]||0;sy=a[1]||0;}
+      const stick=new THREE.Vector2(sx,sy);if(stick.length()<.16)stick.set(0,0);else if(stick.length()>1)stick.normalize();
+      if(stick.lengthSq()>0){
+        const q=new THREE.Quaternion();camera.getWorldQuaternion(q);
+        const forward=new THREE.Vector3(0,0,-1).applyQuaternion(q).setY(0).normalize();
+        const right=new THREE.Vector3(1,0,0).applyQuaternion(q).setY(0).normalize();
+        rig.position.addScaledVector(forward,-stick.y*2.1*dt);
+        rig.position.addScaledVector(right,stick.x*2.1*dt);
+      }
+    }
+  }
+  let climbing=false;
+  for(let i=0;i<2;i++){
+    const s=handStates[i],c=controllerGrips[i],pos=controllerWorld(c);
+    if(s.anchor){
+      climbing=true;
+      const delta=s.anchor.clone().sub(pos);if(delta.length()>.0001)rig.position.add(delta);
+      const after=controllerWorld(c);s.velocity.copy(s.lastPos).sub(after).divideScalar(Math.max(dt,.001));
+    }else if(s.held){
+      s.held.mesh.position.copy(pos);s.velocity.copy(pos).sub(s.lastPos).divideScalar(Math.max(dt,.001));
+    }
+    s.lastPos.copy(controllerWorld(c));
+  }
+  // A gentle fall after releasing all holds; the floor is the safe lower bound.
+  if(!climbing){verticalVelocity-=9.8*dt;rig.position.y+=verticalVelocity*dt;if(rig.position.y<0){rig.position.y=0;verticalVelocity=0;}}
+  else{verticalVelocity=0;}
+}
+function updateProps(dt){for(const p of physicsProps){if(p.held)continue;p.vel.y-=9.8*dt;p.mesh.position.addScaledVector(p.vel,dt);p.mesh.rotation.x+=p.spin.x*dt;p.mesh.rotation.y+=p.spin.y*dt;if(p.mesh.position.y<.38){p.mesh.position.y=.38;if(p.vel.y<0)p.vel.y*=-.42;p.vel.x*=.985;p.vel.z*=.985;}if(Math.abs(p.mesh.position.x)>45||Math.abs(p.mesh.position.z)>45||p.mesh.position.y<-10){p.mesh.position.set(0,3,0);p.vel.set(0,0,0)}}}
+function updateSeeds(t,dt){const playerPos=new THREE.Vector3();camera.getWorldPosition(playerPos);collectibles.forEach(g=>{if(!g.visible)return;g.position.y=g.userData.baseY+Math.sin(t*1.6+g.userData.phase)*.16;g.rotation.y+=dt*.7;g.rotation.z=Math.sin(t+g.userData.phase)*.12;if(g.position.distanceTo(playerPos)<1.15){g.visible=false;seedsFound++;$('count').textContent=seedsFound+' / 6';showMessage('Light-seed recovered: '+seedsFound+' of 6');if(seedsFound===6){$('done').style.display='grid';}}})}
+function animate(){renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;if(playing){updateDesktop(dt);updateVR(dt);updateProps(dt);updateSeeds(t,dt);if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)message.style.opacity='0'}}renderer.render(scene,camera)})}
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+// Check WebXR availability and explain why the VR button may be unavailable.
+if(!window.isSecureContext){errorBox.style.display='block';errorBox.textContent='VR needs a secure HTTPS page. Upload this game to a static HTTPS host, then open it in Quest Browser.';}
+else if(!navigator.xr){errorBox.style.display='block';errorBox.textContent='This browser does not expose WebXR. Open the game in Meta Quest Browser on your Quest 3.';vrButton.style.display='none';}
+else{navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok){errorBox.style.display='block';errorBox.textContent='Immersive VR is not available in this browser session. Try opening the HTTPS page directly in Quest Browser.';}}).catch(()=>{});}
+try{animate()}catch(err){errorBox.style.display='block';errorBox.textContent='The 3D engine could not start. Check that your browser supports WebGL and that you are online.';console.error(err)}
+</script>
+</body>
+</html>
